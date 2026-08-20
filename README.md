@@ -6,22 +6,23 @@ Go rewrite of `../markdownify`. It recursively converts documents to Markdown th
 
 - Go 1.26 or newer
 - CGO and a C compiler
-- The xberg v1.0.14 native library
+- The xberg v1.0.14 native library, installed by the setup command below
 - Tesseract on `PATH` when using `--ocr`
 
-Install the native xberg library and generate its machine-local linker shim:
+Install the native xberg library into the project-local, ignored `.xberg` directory:
 
 ```bash
-go run github.com/xberg-io/xberg/packages/go/cmd/setup@v1.0.14
+go run ./cmd/setup
 ```
 
-The generated `xberg_cgo_link.go` is machine-specific and ignored by Git. Xberg v1.0.14's setup command generates an outdated version sentinel; if setup produces an undefined `RequireNativeSetup_1_0_13` error, change that generated reference to `RequireNativeSetup_1_0_14`.
+Run setup once on each machine before building or testing. It removes legacy machine-specific linker shims. The tracked `xberg_link.go` uses paths relative to the project, so builds do not contain another user's home-directory path.
 
-Xberg v1.0.14 distributes a shared native library. The resulting Go binary therefore depends on the cached native library referenced by the generated linker's runtime path; rerun setup after moving to another machine or upgrading xberg.
+Xberg v1.0.14 distributes a shared native library. Keep the project-local `.xberg` directory in place when running the resulting binary, and rerun setup after moving the project or upgrading xberg.
 
 ## Build And Test
 
 ```bash
+go run ./cmd/setup
 CGO_ENABLED=1 go build -o markdownify .
 CGO_ENABLED=1 go test ./...
 CGO_ENABLED=1 go vet ./...
