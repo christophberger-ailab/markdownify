@@ -1,4 +1,4 @@
-module markdownify-go
+module github.com/christophberger-ailab/markdownify-go
 
 go 1.26
 

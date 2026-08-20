@@ -14,6 +14,8 @@ import (
 var (
 	errUnsupportedFormat = errors.New("unsupported format")
 	imageLinkPattern     = regexp.MustCompile(`!\[[^\]]*\]\(([^)]+)\)`)
+	pageFooterPattern    = regexp.MustCompile(`(?i)\s*(?:https?://)?www\.[^\s*]+\s+Seite\s+\d+\s*/\s*\d+`)
+	emptyBoldLinePattern = regexp.MustCompile(`(?m)^\*{4}\s*\n?`)
 )
 
 type outputFormat uint8
@@ -118,7 +120,8 @@ func processFile(inputPath, outputRoot string, ocr, force bool, extract extracto
 		}
 	}
 
-	content := rewriteImageLinks(result.content, base, imageFilenames)
+	content := stripRepeatedPageFooters(result.content)
+	content = rewriteImageLinks(content, base, imageFilenames)
 	title := strings.ReplaceAll(base, "_", " ")
 	frontmatter := fmt.Sprintf("---\ntitle: %s\n---\n\n", title)
 	return os.WriteFile(filepath.Join(outputRoot, base+".md"), []byte(frontmatter+content), 0o666)
@@ -182,7 +185,7 @@ func rewriteImageLinks(content, base string, filenames []string) string {
 		return content
 	}
 	index := 0
-	return imageLinkPattern.ReplaceAllStringFunc(content, func(string) string {
+	rewritten := imageLinkPattern.ReplaceAllStringFunc(content, func(string) string {
 		if index >= len(filenames) {
 			return "![](missing_image)"
 		}
@@ -190,4 +193,23 @@ func rewriteImageLinks(content, base string, filenames []string) string {
 		index++
 		return link
 	})
+	if index == len(filenames) {
+		return rewritten
+	}
+
+	var links strings.Builder
+	links.WriteString(strings.TrimRight(rewritten, "\n"))
+	links.WriteString("\n\n## Extracted images\n\n")
+	for ; index < len(filenames); index++ {
+		fmt.Fprintf(&links, "![](%s_files/%s)\n\n", base, filenames[index])
+	}
+	return strings.TrimRight(links.String(), "\n")
+}
+
+func stripRepeatedPageFooters(content string) string {
+	if len(pageFooterPattern.FindAllStringIndex(content, 3)) < 3 {
+		return content
+	}
+	content = pageFooterPattern.ReplaceAllString(content, "")
+	return emptyBoldLinePattern.ReplaceAllString(content, "")
 }

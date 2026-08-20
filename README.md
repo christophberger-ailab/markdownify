@@ -2,12 +2,16 @@
 
 Go rewrite of `../markdownify`. It recursively converts documents to Markdown through the xberg Go SDK while preserving the original output layout and CLI behavior.
 
+## Rationale
+
+The Rust version was quick to vibecode but when Cargo compiles the Rust project in a WSL VM, it maxes out all CPUs, all memory and swap for minutes, rendering the VM inaccessible. Go compiles in seconds without 
+
 ## Requirements
 
 - Go 1.26 or newer
 - CGO and a C compiler
 - The xberg v1.0.14 native library, installed by the setup command below
-- Tesseract on `PATH` when using `--ocr`
+- Tesseract language data for German and English when using `--ocr`
 
 Install the native xberg library into the project-local, ignored `.xberg` directory:
 
@@ -35,3 +39,5 @@ CGO_ENABLED=1 go vet ./...
 ```
 
 The default output directory is `./out`. Directory inputs are traversed recursively and their hierarchy is mirrored under the output directory. Each source creates `<name>.md` and, when applicable, `<name>_files/image_N.<format>`.
+
+`--ocr` uses xberg's scanned-page detection. Searchable PDF pages keep their native text layer; only pages that look scanned are sent to Tesseract. Extracted inline images are not OCRed separately.

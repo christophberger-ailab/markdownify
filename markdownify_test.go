@@ -82,6 +82,35 @@ func TestProcessFileCreatesDirectoryForPresentEmptyImageList(t *testing.T) {
 	}
 }
 
+func TestRewriteImageLinksAppendsImagesWithoutPlaceholders(t *testing.T) {
+	t.Parallel()
+
+	got := rewriteImageLinks("converted text", "document", []string{"image_0.png", "image_1.jpeg"})
+	want := "converted text\n\n## Extracted images\n\n![](document_files/image_0.png)\n\n![](document_files/image_1.jpeg)"
+	if got != want {
+		t.Fatalf("markdown mismatch\nwant: %q\n got: %q", want, got)
+	}
+}
+
+func TestStripRepeatedPageFooters(t *testing.T) {
+	t.Parallel()
+
+	input := "**first www.example.de Seite 1/3**\n\n**www.example.de Seite 2 /3**\n\n**last www.example.de Seite 3/3**"
+	want := "**first**\n\n**last**"
+	if got := stripRepeatedPageFooters(input); got != want {
+		t.Fatalf("content mismatch\nwant: %q\n got: %q", want, got)
+	}
+}
+
+func TestStripRepeatedPageFootersRequiresRepetition(t *testing.T) {
+	t.Parallel()
+
+	input := "See www.example.de Seite 1/2 for details."
+	if got := stripRepeatedPageFooters(input); got != input {
+		t.Fatalf("content changed: %q", got)
+	}
+}
+
 func TestRunMirrorsDirectoriesAndContinuesAfterUnsupportedFiles(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()

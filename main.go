@@ -101,15 +101,27 @@ func (xbergExtractor) Extract(path string, format outputFormat, ocr bool) (docum
 
 	config := xberg.ExtractionConfig{
 		OutputFormat:    &xbergFormat,
-		ForceOcr:        ocr,
+		DisableOcr:      !ocr,
 		MaxArchiveDepth: 3,
+		ContentFilter: &xberg.ContentFilterConfig{
+			StripRepeatingText: xberg.Ptr(true),
+		},
 		Images: &xberg.ImageExtractionConfig{
 			ExtractImages:      xberg.Ptr(true),
 			InjectPlaceholders: xberg.Ptr(true),
+			RunOcrOnImages:     xberg.Ptr(false),
+		},
+		PdfOptions: &xberg.PdfConfig{
+			TopMarginFraction:    xberg.Ptr(float32(0.06)),
+			BottomMarginFraction: xberg.Ptr(float32(0.08)),
 		},
 	}
 	if ocr {
-		config.Ocr = &xberg.OcrConfig{Backend: "tesseract"}
+		config.Ocr = &xberg.OcrConfig{
+			Backend:  "tesseract",
+			Language: []string{"deu", "eng"},
+		}
+		config.OcrStrategy = xberg.OcrStrategyScannedPages{MinConfidence: 0.7}
 	}
 
 	kind := xberg.ExtractInputKindURI
