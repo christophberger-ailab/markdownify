@@ -11,18 +11,20 @@ import (
 	xberg "github.com/xberg-io/xberg/packages/go"
 )
 
-const version = "0.2.1"
+const version = "0.3.0"
 
 type options struct {
 	input      string
 	outputRoot string
 	ocr        bool
 	force      bool
+	verbose    bool
+	mute       bool
 }
 
 func main() {
 	if err := runCLI(os.Args[1:], os.Stdout, os.Stderr); err != nil {
-		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+		fmt.Fprintf(os.Stderr, "%s %v\n", paint(useColor(os.Stderr), ansiRed+ansiBold, "Error:"), err)
 		var parseErr cliParseError
 		if errors.As(err, &parseErr) {
 			os.Exit(2)
@@ -38,7 +40,7 @@ func runCLI(args []string, stdout, stderr io.Writer) error {
 	if err != nil || done {
 		return err
 	}
-	return run(opts, xbergExtractor{}, stdout, stderr)
+	return run(opts, xbergExtractor{}, newPrinter(stdout, stderr, opts.verbose, opts.mute))
 }
 
 func parseArgs(args []string, stdout, stderr io.Writer) (options, bool, error) {
@@ -63,6 +65,8 @@ func parseArgs(args []string, stdout, stderr io.Writer) (options, bool, error) {
 	fs.StringVarP(&opts.outputRoot, "output", "o", "./out", "Output directory")
 	fs.BoolVar(&opts.ocr, "ocr", false, "Enable OCR for scanned documents and images")
 	fs.BoolVar(&opts.force, "force", false, "Re-render all documents, ignoring up-to-date checks")
+	fs.BoolVar(&opts.verbose, "verbose", false, "Also report documents that were skipped")
+	fs.BoolVar(&opts.mute, "mute", false, "Suppress all output except warnings")
 	fs.Usage = func() {
 		printUsage(fs.Output())
 	}
@@ -76,6 +80,9 @@ func parseArgs(args []string, stdout, stderr io.Writer) (options, bool, error) {
 		fs.Usage()
 		return options{}, false, cliParseError{fmt.Errorf("expected exactly one input path")}
 	}
+	if opts.verbose && opts.mute {
+		return options{}, false, cliParseError{fmt.Errorf("--verbose and --mute cannot be combined")}
+	}
 	opts.input = fs.Arg(0)
 	return opts, false, nil
 }
@@ -87,6 +94,8 @@ func printUsage(output io.Writer) {
 	fmt.Fprintln(output, "  -o, --output <DIR>  Output directory [default: ./out]")
 	fmt.Fprintln(output, "      --ocr           Enable OCR for scanned documents and images")
 	fmt.Fprintln(output, "      --force         Re-render all documents, ignoring up-to-date checks")
+	fmt.Fprintln(output, "      --verbose       Also report documents that were skipped")
+	fmt.Fprintln(output, "      --mute          Suppress all output except warnings")
 	fmt.Fprintln(output, "  -h, --help          Print help")
 	fmt.Fprintln(output, "  -V, --version       Print version")
 }
@@ -102,23 +111,25 @@ func (xbergExtractor) Extract(path string, format outputFormat, ocr bool) (docum
 	config := xberg.ExtractionConfig{
 		OutputFormat:    &xbergFormat,
 		DisableOcr:      !ocr,
-		MaxArchiveDepth: 3,
+		MaxArchiveDepth: xberg.Ptr(uint(3)),
 		ContentFilter: &xberg.ContentFilterConfig{
 			StripRepeatingText: xberg.Ptr(true),
 		},
 		Images: &xberg.ImageExtractionConfig{
 			ExtractImages:      xberg.Ptr(true),
 			InjectPlaceholders: xberg.Ptr(true),
-			RunOcrOnImages:     xberg.Ptr(false),
+			// Inline images are logos, diagrams and numbering glyphs. OCRing
+			// each of them costs a lot and, when the language data is missing,
+			// produces one failure warning per image.
+			RunOcrOnImages: xberg.Ptr(false),
 		},
-		PdfOptions: &xberg.PdfConfig{
-			TopMarginFraction:    xberg.Ptr(float32(0.06)),
-			BottomMarginFraction: xberg.Ptr(float32(0.08)),
-		},
+		// The per-page rendering drives the running header and footer detection
+		// in postProcess; xberg only strips furniture that repeats verbatim.
+		Pages: &xberg.PageConfig{ExtractPages: true},
 	}
 	if ocr {
 		config.Ocr = &xberg.OcrConfig{
-			Backend:  "tesseract",
+			Backend:  xberg.Ptr("tesseract"),
 			Language: []string{"deu", "eng"},
 		}
 		config.OcrStrategy = xberg.OcrStrategyScannedPages{MinConfidence: 0.7}
@@ -146,6 +157,12 @@ func (xbergExtractor) Extract(path string, format outputFormat, ocr bool) (docum
 	for _, image := range extracted.Images {
 		doc.images = append(doc.images, extractedImage{data: image.Data, format: image.Format})
 	}
+	for _, page := range extracted.Pages {
+		doc.pages = append(doc.pages, page.Content)
+	}
+	for _, warning := range extracted.ProcessingWarnings {
+		doc.warnings = append(doc.warnings, strings.TrimSpace(warning.Source+": "+warning.Message))
+	}
 	return doc, nil
 }
 
@@ -153,6 +170,9 @@ func classifyExtractionError(message string) error {
 	normalized := strings.ToLower(strings.ReplaceAll(message, "-", "_"))
 	if strings.Contains(normalized, "unsupported_format") || strings.Contains(normalized, "unsupported format") {
 		return fmt.Errorf("%w: %s", errUnsupportedFormat, message)
+	}
+	if strings.Contains(normalized, "ocr error") || strings.Contains(normalized, "tesseract") {
+		return fmt.Errorf("%w: %s", errOcrUnavailable, message)
 	}
 	return errors.New(message)
 }
