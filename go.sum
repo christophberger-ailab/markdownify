@@ -1,4 +1,4 @@
-github.com/spf13/pflag v1.0.10 h1:4EBh2KAYBwaONj6b2Ye1GiHfwjqyROoF4RwYO+vPwFk=
-github.com/spf13/pflag v1.0.10/go.mod h1:McXfInJRrz4CZXVZOBLb0bTZqETkiAhM9Iw0y3An2Bg=
-github.com/xberg-io/xberg/packages/go v1.1.2 h1:uiJylz+UkqhZ3xKv40cG9xKB/Imyxyet1W2oK+1H7Ik=
-github.com/xberg-io/xberg/packages/go v1.1.2/go.mod h1:83ZW/43SHyGUBihpFtKlbjtf/1tz2GsuTCtj5c2o4b8=
+github.com/spf13/pflag v1.1.0 h1:6W6MbVUrnMb8PEhjkqwsVLY7ryuzRfFHF4mQd7L94ag=
+github.com/spf13/pflag v1.1.0/go.mod h1:McXfInJRrz4CZXVZOBLb0bTZqETkiAhM9Iw0y3An2Bg=
+github.com/xberg-io/xberg/packages/go v1.5.4 h1:9M9m0Swj57qzv9J5IigXoqposnnSQRJRJwbzRy004f8=
+github.com/xberg-io/xberg/packages/go v1.5.4/go.mod h1:33peTmMC4K8EuHHBIdvK9vcRMmyV+yg8W92qygQEzA4=

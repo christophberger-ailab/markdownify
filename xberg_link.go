@@ -11,4 +11,4 @@ import "C"
 
 import xbergnativesetup "github.com/xberg-io/xberg/packages/go"
 
-var _ = xbergnativesetup.RequireNativeSetup_1_1_2
+var _ = xbergnativesetup.RequireNativeSetup_1_5_4
